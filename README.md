@@ -1,1 +1,52 @@
 # prelegal
+
+> **🚧 Status: Work in progress**
+>
+> This project is under active development and is expected to be completed by **December 19, 2026**. Until then, features, setup steps and documentation may change. Sections marked *To be added* will be filled in as the project takes shape.
+
+## Overview
+
+*To be added:* what prelegal is, the problem it solves and who it is for.
+
+## Features
+
+*To be added:* a list of the project's main features.
+
+## Prerequisites
+
+*To be added:* the tools, runtimes and accounts needed to run the project.
+
+## Installation
+
+```bash
+git clone https://github.com/synapses2000/prelegal.git
+cd prelegal
+```
+
+*To be added:* how to install dependencies.
+
+## Usage
+
+*To be added:* how to run the project, with examples.
+
+## Configuration
+
+*To be added:* environment variables and settings.
+
+## Development
+
+*To be added:* how to set up a local development environment and run tests.
+
+## Contributing
+
+Contributions are welcome. To propose a change:
+
+1. Fork the repository and create a branch from `main`.
+2. Make your changes, with clear commit messages.
+3. Open a pull request that describes the change and links any related issue.
+
+For bugs or feature requests, please [open an issue](https://github.com/synapses2000/prelegal/issues).
+
+## License
+
+*To be added:* this project does not have a license yet.
