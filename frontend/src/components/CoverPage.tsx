@@ -66,7 +66,7 @@ const PARTY_ROWS: PartyRow[] = [
   { label: "Print Name", render: (p) => p.name },
   { label: "Title", render: (p) => p.title },
   { label: "Company", render: (p) => p.company },
-  { label: "Notice Address", hint: "Email or postal address", render: (p) => p.noticeAddress },
+  { label: "Notice Address", hint: "Use either email or postal address", render: (p) => p.noticeAddress },
   { label: "Date", render: (p) => formatDate(p.date) },
 ];
 
