@@ -150,3 +150,6 @@ Desktop.ini
 # =========================================================
 
 .claude/settings.local.json
+
+# Local run state from scripts/start.sh
+.run/
