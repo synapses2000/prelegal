@@ -32,15 +32,24 @@ cd prelegal
 
 ## Usage
 
-To run the Mutual NDA creator prototype (Node.js 24.15+):
+To run the Mutual NDA creator prototype (needs Node.js 24.15+; the script
+uses nvm to select it if nvm is installed):
+
+```bash
+scripts/start.sh          # dev server at http://localhost:3000, in the background
+scripts/stop.sh           # stop it
+```
+
+Options: `scripts/start.sh --prod` builds and serves the production version,
+and `--port N` picks another port. Logs are written to `.run/frontend.log`.
+The first start installs the frontend's npm dependencies.
+
+To run it in the foreground instead:
 
 ```bash
 cd frontend
-npm install
-npm run dev
+nvm use && npm install && npm run dev
 ```
-
-Then open http://localhost:3000.
 
 ## Configuration
 

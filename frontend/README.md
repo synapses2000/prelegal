@@ -7,7 +7,7 @@ dialog, set up to print only the agreement.
 
 ## Requirements
 
-Node.js 24.15 or later in the 24 line, or 26+ (pinned in `.nvmrc`; the jsdom test environment needs it). With nvm:
+Node.js 24.15 or later in the 24 line, or 26+ (the jsdom test environment needs it). `.nvmrc` selects Node 24, so with nvm:
 
 ```bash
 nvm use
