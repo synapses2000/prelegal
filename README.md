@@ -60,10 +60,16 @@ nvm use && npm install && npm run dev
 Frontend checks, run from `frontend/`:
 
 ```bash
-npm test
+npm test                 # unit, component and template-drift tests
 npm run lint
+npm run typecheck
 npm run build
+npm run test:e2e         # end-to-end tests in real browsers
+npm run test:e2e:docker  # the same in Docker, where Playwright has no local browsers
 ```
+
+GitHub Actions (`.github/workflows/frontend.yml`) runs all of these on every
+pull request and push to `main`. See [frontend/README.md](frontend/README.md#tests-and-ci).
 
 ## Contributing
 

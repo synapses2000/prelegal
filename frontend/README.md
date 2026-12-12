@@ -18,13 +18,36 @@ nvm use
 ```bash
 npm install
 npm run dev        # http://localhost:3000
-npm test           # Vitest unit and component tests
+npm test           # Vitest unit, component and template-drift tests
 npm run lint
+npm run typecheck
 npm run build && npm start
+npm run test:e2e   # Playwright end-to-end tests (Chromium, Firefox, WebKit, phone)
+npm run test:e2e:docker   # the same, inside the Playwright Docker image
 ```
 
 Run them from this `frontend/` directory: the app reads the agreement text
 from `../templates/Mutual-NDA.md` at build time.
+
+The end-to-end tests build the app and serve it on port 3200. Playwright
+cannot install its browsers on some systems (for example macOS 13); there,
+use `test:e2e:docker`, which needs Docker and runs the tests in the same
+Linux image as CI. Extra arguments go to Playwright, for example
+`npm run test:e2e:docker -- --project=chromium`.
+
+## Tests and CI
+
+| Layer | Where | What it covers |
+| --- | --- | --- |
+| Unit | `src/__tests__/nda.test.ts` | Dates, term wording, template preparation, cover-page links. |
+| Component | `src/__tests__/NdaCreator.test.tsx` | Form-to-preview behaviour, the years box, accessible groups, print button. |
+| Template drift | `src/__tests__/template-drift.test.tsx` | The cover page still matches `templates/Mutual-NDA-coverpage.md` word for word. |
+| End to end | `e2e/` | Real-browser flows, print layout, phone layout, axe WCAG 2.1 AA audit. Any browser console error fails a test, which catches hydration mismatches. |
+
+`.github/workflows/frontend.yml` runs lint, typecheck, unit tests and the
+build in one job, and the end-to-end tests in another, on every pull request
+and push to `main`. When upgrading `@playwright/test`, update the image tag
+in that workflow to match.
 
 ## How it works
 
