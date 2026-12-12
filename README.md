@@ -49,4 +49,6 @@ For bugs or feature requests, please [open an issue](https://github.com/synapses
 
 ## License
 
-*To be added:* this project does not have a license yet.
+This project is released under the [MIT License](LICENSE.txt).
+
+The legal agreement templates in `templates/` come from [Common Paper](https://github.com/CommonPaper) and are licensed separately under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [templates/LICENSE.txt](templates/LICENSE.txt).
