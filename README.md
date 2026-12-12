@@ -8,6 +8,11 @@
 
 *To be added:* what prelegal is, the problem it solves and who it is for.
 
+The repository currently holds:
+
+- `templates/` and `catalog.json`: Common Paper legal agreement templates (CC BY 4.0).
+- `frontend/`: a Next.js prototype of a Mutual NDA creator. See [frontend/README.md](frontend/README.md).
+
 ## Features
 
 *To be added:* a list of the project's main features.
@@ -27,7 +32,15 @@ cd prelegal
 
 ## Usage
 
-*To be added:* how to run the project, with examples.
+To run the Mutual NDA creator prototype (Node.js 24.15+):
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Then open http://localhost:3000.
 
 ## Configuration
 
@@ -35,7 +48,13 @@ cd prelegal
 
 ## Development
 
-*To be added:* how to set up a local development environment and run tests.
+Frontend checks, run from `frontend/`:
+
+```bash
+npm test
+npm run lint
+npm run build
+```
 
 ## Contributing
 
