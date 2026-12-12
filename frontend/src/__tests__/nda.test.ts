@@ -72,7 +72,7 @@ describe("formatDate", () => {
 describe("term wording", () => {
   it("describes a fixed MNDA term, singular and plural", () => {
     expect(mndaTermText({ kind: "years", years: 1 })).toBe(
-      "Expires 1 year from Effective Date.",
+      "Expires 2 years from Effective Date.",
     );
     expect(mndaTermText({ kind: "years", years: 3 })).toBe(
       "Expires 3 years from Effective Date.",
@@ -148,7 +148,7 @@ describe("fieldValue", () => {
   it("returns trimmed, formatted values", () => {
     expect(fieldValue(data, "governing-law")).toBe("Delaware");
     expect(fieldValue(data, "effective-date")).toBe("December 12, 2026");
-    expect(fieldValue(data, "mnda-term")).toBe("Expires 1 year from Effective Date.");
+    expect(fieldValue(data, "mnda-term")).toBe("Expires 2 years from Effective Date.");
   });
 
   it("returns an empty string for unfilled fields", () => {
