@@ -153,3 +153,6 @@ Desktop.ini
 
 # Local run state from scripts/start.sh
 .run/
+
+# Local backup of the previous CLAUDE.md
+CLAUDE.md.bak
