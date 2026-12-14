@@ -49,7 +49,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       # The tests serve the static export through the FastAPI backend.
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       - run: npm ci
       - run: npx playwright test
       - uses: actions/upload-artifact@v5
