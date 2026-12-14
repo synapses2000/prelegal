@@ -11,8 +11,8 @@
 The repository currently holds:
 
 - `templates/` and `catalog.json`: Common Paper legal agreement templates (CC BY 4.0).
-- `frontend/`: the Next.js app, exported as static files. A placeholder sign-in page (no authentication yet) leads to the Mutual NDA creator. See [frontend/README.md](frontend/README.md).
-- `backend/`: the FastAPI app (a uv project). It serves the frontend and the `/api` endpoints from one origin, and recreates a SQLite database with a `users` table on every start.
+- `frontend/`: the Next.js app, exported as static files. A placeholder sign-in page (no authentication yet) leads to the Mutual NDA creator, where an AI assistant fills in the agreement through chat. See [frontend/README.md](frontend/README.md).
+- `backend/`: the FastAPI app (a uv project). It serves the frontend and the `/api` endpoints (including `/api/chat`, which calls the LLM) from one origin, and recreates a SQLite database with a `users` table on every start.
 - `Dockerfile`: builds the frontend and packages it with the backend in one image.
 
 ## Features
@@ -50,11 +50,13 @@ To run without Docker (Node.js 24.15+ and uv):
 cd frontend && npm install && npm run build && npm run serve   # http://localhost:3000
 ```
 
-For frontend development with hot reload, run `npm run dev` in `frontend/`.
+For frontend development with hot reload, run `npm run dev` in `frontend/` (the chat needs the backend, so it only works through `npm run serve` or Docker).
 
 ## Configuration
 
-*To be added:* environment variables and settings.
+Put `OPENROUTER_API_KEY` in `.env` in the project root; the AI chat needs it.
+`scripts/start.sh` passes `.env` to the container, and the backend loads it
+when run locally.
 
 ## Development
 

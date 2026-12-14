@@ -1,37 +1,63 @@
 import AxeBuilder from "@axe-core/playwright";
-import type { Locator, Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 const preview = (page: Page) => page.getByRole("article", { name: "NDA preview" });
-const party = (page: Page, n: 1 | 2) => page.getByRole("group", { name: `Party ${n}` });
-/** A text or date field, by the start of its label (labels include hints). */
-const field = (scope: Page | Locator, label: string) =>
-  scope.getByRole("textbox", { name: new RegExp(`^${label}`) });
+const chatLog = (page: Page) => page.getByRole("log");
+const today = (page: Page) =>
+  page.evaluate(() =>
+    new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }),
+  );
+
+const EMPTY_PARTY = { name: "", title: "", company: "", noticeAddress: "", date: "" };
+const FILLED = {
+  purpose: "Evaluating a joint venture.",
+  effectiveDate: "2027-03-01",
+  mndaTerm: { kind: "open" },
+  confidentialityTerm: { kind: "years", years: 5 },
+  governingLaw: "Delaware",
+  jurisdiction: "New Castle, DE",
+  modifications: "",
+  parties: [{ ...EMPTY_PARTY, company: "Acme Corp" }, { ...EMPTY_PARTY, name: "Jane Doe" }],
+};
+
+/** Stubs the backend's chat endpoint with a fixed reply and document. */
+async function stubChat(page: Page) {
+  const requests: unknown[] = [];
+  await page.route("/api/chat", async (route: Route) => {
+    requests.push(route.request().postDataJSON());
+    await route.fulfill({ json: { reply: "All set. Anything else?", nda: FILLED } });
+  });
+  return requests;
+}
+
+async function say(page: Page, text: string) {
+  await page.getByLabel("Message").fill(text);
+  await page.getByLabel("Message").press("Enter");
+}
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/nda/");
   // Hydrated once today's date has replaced the blank effective date.
-  await expect(field(page, "Effective date")).not.toHaveValue("");
+  await expect(preview(page).getByText(await today(page), { exact: true })).toBeVisible();
 });
 
-test("shows the agreement with today's date and placeholders", async ({ page }) => {
-  const today = await page.evaluate(() =>
-    new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }),
-  );
+test("shows the greeting and the agreement with today's date and placeholders", async ({ page }) => {
+  await expect(chatLog(page)).toContainText("I'll help you draft a Mutual Non-Disclosure Agreement");
   await expect(preview(page).getByRole("heading", { level: 1 })).toHaveText(
     "Mutual Non-Disclosure Agreement",
   );
-  await expect(preview(page).getByText(today, { exact: true })).toBeVisible();
   await expect(preview(page).getByText("[Fill in state]")).toBeVisible();
   await expect(preview(page).getByRole("heading", { name: "Standard Terms" })).toBeVisible();
 });
 
-test("updates the preview as the form is filled in", async ({ page }) => {
-  await field(page, "Governing law").fill("Delaware");
-  await field(page, "Jurisdiction").fill("New Castle, DE");
-  await field(party(page, 1), "Company").fill("Acme Corp");
-  await field(party(page, 2), "Print name").fill("Jane Doe");
-  await field(page, "Effective date").fill("2027-03-01");
+test("fills in the agreement from the assistant's reply", async ({ page }) => {
+  const requests = await stubChat(page);
+  await say(page, "Acme and Jane Doe, Delaware law, courts in New Castle");
+
+  await expect(chatLog(page)).toContainText("Acme and Jane Doe, Delaware law, courts in New Castle");
+  await expect(chatLog(page)).toContainText("All set. Anything else?");
+  await expect(page.getByLabel("Message")).toHaveValue("");
 
   const doc = preview(page);
   await expect(doc.getByText("Delaware", { exact: true })).toBeVisible();
@@ -39,35 +65,33 @@ test("updates the preview as the form is filled in", async ({ page }) => {
   await expect(doc.getByRole("cell", { name: "Acme Corp" })).toBeVisible();
   await expect(doc.getByRole("cell", { name: "Jane Doe" })).toBeVisible();
   await expect(doc.getByText("March 1, 2027", { exact: true })).toBeVisible();
-  await expect(doc.getByText("[Fill in state]")).toHaveCount(0);
-});
-
-test("lets the years box be cleared and retyped", async ({ page }) => {
-  const years = page.getByLabel("MNDA term: number of years");
-  await years.fill("");
-  await years.pressSequentially("5");
-  await expect(years).toHaveValue("5");
-  await expect(preview(page).getByText("Expires 5 years from Effective Date.")).toBeVisible();
-
-  await years.fill("0");
-  await years.blur();
-  await expect(years).toHaveValue("5");
-});
-
-test("switches to the open-ended term options", async ({ page }) => {
-  await page.getByLabel("Continues until terminated").check();
-  await page.getByLabel("In perpetuity").check();
   await expect(
-    preview(page).getByText(
-      "Continues until terminated in accordance with the terms of the MNDA.",
-    ),
+    doc.getByText("Continues until terminated in accordance with the terms of the MNDA."),
   ).toBeVisible();
-  await expect(preview(page).getByText("In perpetuity.", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("MNDA term: number of years")).toBeDisabled();
+  await expect(doc.getByText("[Fill in state]")).toHaveCount(0);
+
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toMatchObject({
+    messages: [{ role: "assistant" }, { role: "user", content: "Acme and Jane Doe, Delaware law, courts in New Castle" }],
+    nda: { governingLaw: "", effectiveDate: "" },
+  });
+});
+
+test("shows an error and keeps the message when the assistant fails", async ({ page, consoleErrors }) => {
+  await page.route("/api/chat", (route) => route.fulfill({ status: 500 }));
+  await say(page, "Hello");
+  const chat = page.getByRole("region", { name: "Chat with the assistant" });
+  await expect(chat.getByRole("alert")).toContainText("could not be reached");
+  await expect(page.getByLabel("Message")).toHaveValue("Hello");
+  // Chromium and WebKit log the failed request itself; that error is expected here.
+  const unexpected = consoleErrors.filter((e) => !/status of 500/.test(e));
+  expect(unexpected).toEqual([]);
+  consoleErrors.length = 0;
 });
 
 test("links Standard Terms references to the cover page", async ({ page }) => {
-  await field(page, "Governing law").fill("Delaware");
+  await stubChat(page);
+  await say(page, "Delaware");
   const term = preview(page).getByRole("link", { name: "Governing Law" }).first();
   await expect(term).toHaveAttribute("title", "Delaware");
   await term.click();
@@ -75,12 +99,12 @@ test("links Standard Terms references to the cover page", async ({ page }) => {
   await expect(page.locator("#cover-governing-law")).toBeInViewport();
 });
 
-test("Reset restores the defaults", async ({ page }) => {
-  await field(page, "Governing law").fill("Delaware");
-  await page.getByLabel("In perpetuity").check();
+test("Reset restores the greeting and the defaults", async ({ page }) => {
+  await stubChat(page);
+  await say(page, "Delaware");
+  await expect(chatLog(page)).toContainText("All set.");
   await page.getByRole("button", { name: "Reset" }).click();
-  await expect(field(page, "Governing law")).toHaveValue("");
-  await expect(page.getByLabel("Term of confidentiality: number of years")).toBeEnabled();
+  await expect(chatLog(page)).not.toContainText("All set.");
   await expect(preview(page).getByText("[Fill in state]")).toBeVisible();
 });
 
@@ -98,7 +122,7 @@ test("Download PDF opens the print dialog", async ({ page }) => {
 test("prints only the agreement, with clean page breaks", async ({ page }) => {
   await page.emulateMedia({ media: "print" });
   await expect(page.getByRole("button", { name: "Download PDF" })).toBeHidden();
-  await expect(field(page, "Governing law")).toBeHidden();
+  await expect(page.getByRole("region", { name: "Chat with the assistant" })).toBeHidden();
   await expect(preview(page)).toBeVisible();
 
   const style = (selector: string, prop: "breakBefore" | "breakInside") =>
@@ -114,11 +138,11 @@ test("has no horizontal scrolling", async ({ page }) => {
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test("stacks the form above the preview on a phone", async ({ page }, testInfo) => {
+test("stacks the chat above the preview on a phone", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "phone layout only");
-  const form = await field(page, "Governing law").boundingBox();
+  const chat = await page.getByLabel("Message").boundingBox();
   const doc = await preview(page).boundingBox();
-  expect(form && doc && form.y < doc.y).toBe(true);
+  expect(chat && doc && chat.y < doc.y).toBe(true);
 });
 
 test("has no automatically detectable WCAG 2.1 A/AA violations", async ({ page }) => {
