@@ -5,13 +5,13 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
 });
 
-test("signs in with any credentials and opens the NDA creator", async ({ page }) => {
+test("signs in with any credentials and opens the document creator", async ({ page }) => {
   await expect(page).toHaveTitle("Prelegal");
   await page.getByLabel("Email").fill("someone@example.com");
   await page.getByLabel("Password").fill("anything");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/nda\/$/);
-  await expect(page.getByRole("article", { name: "NDA preview" })).toBeVisible();
+  await expect(page).toHaveURL(/\/draft\/$/);
+  await expect(page.getByRole("article", { name: "Document preview" })).toBeVisible();
 });
 
 test("requires an email and password", async ({ page }) => {

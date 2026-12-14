@@ -12,9 +12,9 @@ load_dotenv(ROOT / ".env")
 def frontend(tmp_path):
     """A minimal stand-in for frontend/out, laid out as `trailingSlash: true` exports it."""
     out = tmp_path / "out"
-    (out / "nda").mkdir(parents=True)
+    (out / "draft").mkdir(parents=True)
     (out / "index.html").write_text("login page")
-    (out / "nda" / "index.html").write_text("nda page")
+    (out / "draft" / "index.html").write_text("draft page")
     (out / "404.html").write_text("not found page")
     return out
 

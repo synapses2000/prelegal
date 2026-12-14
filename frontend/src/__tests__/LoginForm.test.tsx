@@ -18,11 +18,11 @@ describe("LoginForm", () => {
     expect(screen.getByLabelText("Password")).toHaveProperty("required", true);
   });
 
-  it("takes the user to the NDA creator on sign in, without checking credentials", () => {
+  it("takes the user to the document creator on sign in, without checking credentials", () => {
     render(<LoginForm />);
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "a@b.co" } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "anything" } });
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    expect(push).toHaveBeenCalledWith("/nda/");
+    expect(push).toHaveBeenCalledWith("/draft/");
   });
 });

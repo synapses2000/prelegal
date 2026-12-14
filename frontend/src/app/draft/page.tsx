@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Metadata } from "next";
-import { NdaCreator } from "@/components/NdaCreator";
+import { DocumentCreator } from "@/components/DocumentCreator";
 import { prepareStandardTerms } from "@/lib/nda";
 
 /**
- * The Common Paper template lives in the repo-level templates/ directory.
+ * The Mutual NDA Standard Terms live in the repo-level templates/ directory.
  * It is read once at build time and baked into the statically exported page.
  */
 const standardTerms = prepareStandardTerms(
@@ -13,10 +13,10 @@ const standardTerms = prepareStandardTerms(
 );
 
 export const metadata: Metadata = {
-  title: "Mutual NDA Creator",
-  description: "Create a Common Paper Mutual Non-Disclosure Agreement and download it as a PDF.",
+  title: "Draft an agreement",
+  description: "Draft a Common Paper legal agreement with an AI assistant and download it as a PDF.",
 };
 
-export default function NdaPage() {
-  return <NdaCreator standardTerms={standardTerms} />;
+export default function DraftPage() {
+  return <DocumentCreator ndaStandardTerms={standardTerms} />;
 }

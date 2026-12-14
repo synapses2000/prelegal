@@ -1,13 +1,22 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
 import type { ChatMessage } from "@/lib/chat";
+
+const subscribeToNothing = () => () => {};
 
 /**
  * The conversation with the assistant. `onSend` resolves to true once the
  * message went through; the draft is kept on failure so it can be resent.
  */
-export function NdaChat({
+export function Chat({
   messages,
   busy,
   error,
@@ -20,6 +29,8 @@ export function NdaChat({
 }) {
   const [draft, setDraft] = useState("");
   const log = useRef<HTMLDivElement>(null);
+  // Typing is enabled once hydrated, so nothing typed into the prerendered page is lost.
+  const hydrated = useSyncExternalStore(subscribeToNothing, () => true, () => false);
 
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
@@ -69,6 +80,7 @@ export function NdaChat({
         <textarea
           aria-label="Message"
           rows={2}
+          disabled={!hydrated}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={sendOnEnter}
