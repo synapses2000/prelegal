@@ -24,6 +24,8 @@ When writing code to make calls to LLMs, use your Cerebras skill to use LiteLLM 
 
 There is an OPENROUTER_API_KEY in the .env file in the project root.
 
+Cerebras is first in the provider order and OpenRouter may fall back to other providers (allowed on purpose). Cerebras rejects some JSON schema features, including `oneOf` and `discriminator`, so Pydantic discriminated unions silently move requests to another provider. Use plain unions (`anyOf`) instead. To check which provider served a request, read `response.model_extra["provider"]`, or retry with `allow_fallbacks: False`.
+
 ## Technical design
 
 The entire project should be packaged into a Docker container.  
@@ -59,5 +61,9 @@ The app (frontend and API) is available at http://localhost:3000
   - `frontend/`: static export (`output: "export"`, `trailingSlash: true`) into `out/`. `/` is a fake sign-in (any email/password, nothing checked) that leads to the NDA creator at `/nda/`. `npm run serve` serves `out/` through the backend.
   - `Dockerfile` (Node build stage, Python + uv runtime); `scripts/start.sh` builds and runs the `prelegal` container on port 3000 (`PORT=N` to override, `.env` passed at run time); `scripts/stop.sh` removes it.
   - Tests: backend pytest; Vitest; Playwright e2e served through FastAPI (`scripts/e2e-docker.sh` on macOS). CI: `.github/workflows/frontend.yml` and `backend.yml`.
-- **PL-6 (done):** AI chat replaces the NDA form. `POST /api/chat` (`backend/src/prelegal_backend/chat.py`) takes `{messages, nda}` and returns `{reply, nda}`: the model returns the complete updated document as a Structured Output each turn. The frontend (`NdaChat`, `src/lib/chat.ts`) starts with a fixed greeting, keeps chat and document in memory only, and the preview updates after each reply. Tests mock the LLM; one backend test calls the real model and is skipped without `OPENROUTER_API_KEY`.
+- **PL-6 (done):** AI chat replaces the NDA form, which is deleted.
+  - `POST /api/chat` (`backend/src/prelegal_backend/chat.py`) takes `{messages, nda}` and returns `{reply, nda}`. The model returns the complete updated document as a Structured Output each turn; the system prompt includes the current document.
+  - Format rules: exactly two parties; each duration is `{kind: "years", years >= 1}` or `{kind: "open"}`. Invalid model output fails validation and never reaches the client.
+  - Frontend (`frontend/src/components/NdaChat.tsx`, `frontend/src/lib/chat.ts`): fixed greeting, no model call on page load. Chat and document are kept in memory only, and the preview updates after each reply. On error the typed message is kept so it can be resent.
+  - Tests mock the LLM (backend `completion`, frontend `fetch`, e2e `page.route`). One backend test calls the real model and is skipped without `OPENROUTER_API_KEY`, so CI never calls the model. The chat needs the backend, so it does not work under `npm run dev`.
 - **Not yet built:** real sign-up/sign-in, document persistence, and the other 11 document types.
