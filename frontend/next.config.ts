@@ -1,8 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Build static HTML into out/, which the FastAPI backend serves. Cache
+  // Components and Partial Prefetching are not supported with static exports.
+  output: "export",
+  // Emit /nda/index.html rather than /nda.html, so the backend's static file
+  // server finds every page without rewrite rules.
+  trailingSlash: true,
   turbopack: {
     // Pin the root to this app; a stray lockfile in a parent directory would
     // otherwise confuse root detection.

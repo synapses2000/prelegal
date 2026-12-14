@@ -4,7 +4,8 @@ const PORT = 3200;
 const baseURL = `http://localhost:${PORT}`;
 
 /**
- * End-to-end tests against a production build, in all three browser engines
+ * End-to-end tests against the static export served by the FastAPI backend
+ * (as in production), in all three browser engines
  * plus a phone-sized viewport. Run with `npm run test:e2e`, or on machines
  * Playwright's browsers do not support with `npm run test:e2e:docker`.
  */
@@ -25,8 +26,8 @@ export default defineConfig({
     { name: "mobile", use: { ...devices["Pixel 7"] } },
   ],
   webServer: {
-    command: `npm run build && npm run start -- -p ${PORT}`,
-    url: baseURL,
+    command: `npm run build && npm run serve -- --port ${PORT}`,
+    url: `${baseURL}/api/health`,
     timeout: 180_000,
     reuseExistingServer: !process.env.CI,
   },

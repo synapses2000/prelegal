@@ -1,0 +1,12 @@
+.git
+.env
+.env.*
+.run
+**/node_modules
+**/.next
+**/out
+**/.venv
+**/__pycache__
+**/*.db
+frontend/playwright-report
+frontend/test-results
