@@ -1,12 +1,14 @@
 """AI chat that drafts a Mutual NDA, via LiteLLM and OpenRouter on Cerebras."""
 
-from typing import Annotated, Literal
+from typing import Literal
 
 from litellm import completion
 from pydantic import BaseModel, Field
 
 MODEL = "openrouter/openai/gpt-oss-120b"
-EXTRA_BODY = {"provider": {"order": ["cerebras"]}}
+# Cerebras only: without allow_fallbacks=False, OpenRouter quietly routes
+# requests Cerebras rejects (e.g. unsupported schema features) elsewhere.
+EXTRA_BODY = {"provider": {"order": ["cerebras"], "allow_fallbacks": False}}
 
 
 class Party(BaseModel):
@@ -26,7 +28,8 @@ class OpenEnded(BaseModel):
     kind: Literal["open"]
 
 
-Duration = Annotated[Years | OpenEnded, Field(discriminator="kind")]
+# A plain union (JSON schema anyOf): Cerebras rejects oneOf/discriminator.
+Duration = Years | OpenEnded
 
 
 class NdaData(BaseModel):

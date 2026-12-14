@@ -55,7 +55,7 @@ def test_chat_sends_document_and_history_to_cerebras(client, fake_completion):
     client.post("/api/chat", json={"messages": MESSAGES, "nda": NDA})
     [call] = fake_completion
     assert call["model"] == "openrouter/openai/gpt-oss-120b"
-    assert call["extra_body"] == {"provider": {"order": ["cerebras"]}}
+    assert call["extra_body"] == {"provider": {"order": ["cerebras"], "allow_fallbacks": False}}
     assert call["response_format"] is chat.ChatResponse
     system, *history = call["messages"]
     assert system["role"] == "system"
