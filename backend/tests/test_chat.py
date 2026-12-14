@@ -49,8 +49,8 @@ def fake_completion(monkeypatch):
     return fake_llm(monkeypatch, {**NDA_STATE, "reply": "Got it. Which court?", "nda": updated})
 
 
-def test_chat_returns_reply_and_updated_nda(client, fake_completion):
-    response = client.post("/api/chat", json={**NDA_STATE, "messages": MESSAGES})
+def test_chat_returns_reply_and_updated_nda(signed_in, fake_completion):
+    response = signed_in.post("/api/chat", json={**NDA_STATE, "messages": MESSAGES})
     assert response.status_code == 200
     body = response.json()
     assert body["reply"] == "Got it. Which court?"
@@ -59,8 +59,8 @@ def test_chat_returns_reply_and_updated_nda(client, fake_completion):
     assert body["nda"]["confidentialityTerm"] == {"kind": "open"}
 
 
-def test_chat_sends_state_and_history_to_cerebras(client, fake_completion):
-    client.post("/api/chat", json={**NDA_STATE, "messages": MESSAGES})
+def test_chat_sends_state_and_history_to_cerebras(signed_in, fake_completion):
+    signed_in.post("/api/chat", json={**NDA_STATE, "messages": MESSAGES})
     [call] = fake_completion
     assert call["model"] == "openrouter/openai/gpt-oss-120b"
     assert call["extra_body"] == {"provider": {"order": ["cerebras"]}}
@@ -73,14 +73,14 @@ def test_chat_sends_state_and_history_to_cerebras(client, fake_completion):
     assert history == MESSAGES
 
 
-def test_chat_rejects_malformed_state(client, fake_completion):
+def test_chat_rejects_malformed_state(signed_in, fake_completion):
     bad = {**NDA_STATE, "nda": {"purpose": "x"}, "messages": MESSAGES}
-    assert client.post("/api/chat", json=bad).status_code == 422
-    assert client.post("/api/chat", json={**bad, "nda": NDA, "documentId": "will"}).status_code == 422
+    assert signed_in.post("/api/chat", json=bad).status_code == 422
+    assert signed_in.post("/api/chat", json={**bad, "nda": NDA, "documentId": "will"}).status_code == 422
     assert fake_completion == []
 
 
-def test_choosing_a_document_asks_again_with_its_terms(client, monkeypatch):
+def test_choosing_a_document_asks_again_with_its_terms(signed_in, monkeypatch):
     chosen = {
         **NDA_STATE,
         "documentId": "pilot-agreement",
@@ -96,7 +96,7 @@ def test_choosing_a_document_asks_again_with_its_terms(client, monkeypatch):
         "reply": "How long should the pilot last?",
     }
     calls = fake_llm(monkeypatch, chosen, filled)
-    body = client.post(
+    body = signed_in.post(
         "/api/chat", json={**NDA_STATE, "documentId": None, "messages": MESSAGES}
     ).json()
 
@@ -117,8 +117,8 @@ def test_choosing_a_document_asks_again_with_its_terms(client, monkeypatch):
     ]
 
 
-def test_staying_on_a_document_calls_the_model_once(client, fake_completion):
-    client.post("/api/chat", json={**NDA_STATE, "messages": MESSAGES})
+def test_staying_on_a_document_calls_the_model_once(signed_in, fake_completion):
+    signed_in.post("/api/chat", json={**NDA_STATE, "messages": MESSAGES})
     assert len(fake_completion) == 1
 
 

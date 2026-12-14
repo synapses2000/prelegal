@@ -95,11 +95,12 @@ test("links Standard Terms references to the cover page", async ({ page }) => {
   await expect(page.locator("#cover-governing-law")).toBeInViewport();
 });
 
-test("Reset restores the greeting and clears the document", async ({ page }) => {
+test("New document starts again from the greeting", async ({ page }) => {
   await stubChat(page, ALL_SET);
   await say(page, "Delaware");
   await expect(chatLog(page)).toContainText("All set.");
-  await page.getByRole("button", { name: "Reset" }).click();
+  await page.getByRole("link", { name: "New document" }).click();
+  await expect(page.getByLabel("Message")).toBeEnabled();
   await expect(chatLog(page)).not.toContainText("All set.");
   await expect(preview(page)).toContainText("Your document will appear here");
 });

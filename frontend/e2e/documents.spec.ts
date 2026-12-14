@@ -28,7 +28,7 @@ test("drafts a Pilot Agreement from the real template", async ({ page }) => {
   await expect(chatLog(page)).toContainText("A Pilot Agreement fits.");
   const doc = preview(page);
   await expect(doc.getByRole("heading", { level: 1 })).toHaveText("Pilot Agreement");
-  await expect(page.locator("header")).toContainText("Pilot Agreement");
+  await expect(page.getByRole("heading", { level: 1 }).first()).toHaveText("Pilot Agreement");
   await expect(doc.getByRole("row", { name: /Pilot Period 90 days/ })).toBeVisible();
   await expect(doc.getByRole("row", { name: /Customer Acme Corp/ })).toBeVisible();
   await expect(doc.getByText("[Chosen Courts]")).toBeVisible();

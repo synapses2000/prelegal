@@ -4,13 +4,11 @@ import {
   useEffect,
   useRef,
   useState,
-  useSyncExternalStore,
   type FormEvent,
   type KeyboardEvent,
 } from "react";
 import type { ChatMessage } from "@/lib/chat";
-
-const subscribeToNothing = () => () => {};
+import { useHydrated } from "@/lib/hydration";
 
 /**
  * The conversation with the assistant. `onSend` resolves to true once the
@@ -30,7 +28,7 @@ export function Chat({
   const [draft, setDraft] = useState("");
   const log = useRef<HTMLDivElement>(null);
   // Typing is enabled once hydrated, so nothing typed into the prerendered page is lost.
-  const hydrated = useSyncExternalStore(subscribeToNothing, () => true, () => false);
+  const hydrated = useHydrated();
 
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
