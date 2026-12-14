@@ -1,49 +1,44 @@
 import AxeBuilder from "@axe-core/playwright";
-import type { Page, Route } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import {
+  DEFAULT_NDA,
+  EMPTY_PARTY,
+  chatLog,
+  openDraft,
+  preview,
+  say,
+  stubChat,
+  today,
+} from "./helpers";
 
-const preview = (page: Page) => page.getByRole("article", { name: "NDA preview" });
-const chatLog = (page: Page) => page.getByRole("log");
-const today = (page: Page) =>
-  page.evaluate(() =>
-    new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }),
-  );
-
-const EMPTY_PARTY = { name: "", title: "", company: "", noticeAddress: "", date: "" };
 const FILLED = {
+  ...DEFAULT_NDA,
   purpose: "Evaluating a joint venture.",
   effectiveDate: "2027-03-01",
   mndaTerm: { kind: "open" },
   confidentialityTerm: { kind: "years", years: 5 },
   governingLaw: "Delaware",
   jurisdiction: "New Castle, DE",
-  modifications: "",
   parties: [{ ...EMPTY_PARTY, company: "Acme Corp" }, { ...EMPTY_PARTY, name: "Jane Doe" }],
 };
+const CHOSEN = { reply: "Let's draft a Mutual NDA.", documentId: "mutual-nda" };
+const ALL_SET = { reply: "All set. Anything else?", documentId: "mutual-nda", nda: FILLED };
 
-/** Stubs the backend's chat endpoint with a fixed reply and document. */
-async function stubChat(page: Page) {
-  const requests: unknown[] = [];
-  await page.route("/api/chat", async (route: Route) => {
-    requests.push(route.request().postDataJSON());
-    await route.fulfill({ json: { reply: "All set. Anything else?", nda: FILLED } });
-  });
-  return requests;
-}
-
-async function say(page: Page, text: string) {
-  await page.getByLabel("Message").fill(text);
-  await page.getByLabel("Message").press("Enter");
+/** Has the assistant choose the NDA, leaving it at its defaults. */
+async function openNda(page: Page) {
+  await stubChat(page, CHOSEN, ALL_SET);
+  await say(page, "I need an NDA");
+  await expect(preview(page).getByText(await today(page), { exact: true })).toBeVisible();
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/nda/");
-  // Hydrated once today's date has replaced the blank effective date.
-  await expect(preview(page).getByText(await today(page), { exact: true })).toBeVisible();
+  await openDraft(page);
 });
 
-test("shows the greeting and the agreement with today's date and placeholders", async ({ page }) => {
-  await expect(chatLog(page)).toContainText("I'll help you draft a Mutual Non-Disclosure Agreement");
+test("shows the NDA with today's date and placeholders once chosen", async ({ page }) => {
+  await expect(chatLog(page)).toContainText("What kind of agreement do you need");
+  await openNda(page);
   await expect(preview(page).getByRole("heading", { level: 1 })).toHaveText(
     "Mutual Non-Disclosure Agreement",
   );
@@ -52,7 +47,7 @@ test("shows the greeting and the agreement with today's date and placeholders", 
 });
 
 test("fills in the agreement from the assistant's reply", async ({ page }) => {
-  const requests = await stubChat(page);
+  const requests = await stubChat(page, ALL_SET);
   await say(page, "Acme and Jane Doe, Delaware law, courts in New Castle");
 
   await expect(chatLog(page)).toContainText("Acme and Jane Doe, Delaware law, courts in New Castle");
@@ -73,6 +68,7 @@ test("fills in the agreement from the assistant's reply", async ({ page }) => {
   expect(requests).toHaveLength(1);
   expect(requests[0]).toMatchObject({
     messages: [{ role: "assistant" }, { role: "user", content: "Acme and Jane Doe, Delaware law, courts in New Castle" }],
+    documentId: null,
     nda: { governingLaw: "", effectiveDate: "" },
   });
 });
@@ -90,7 +86,7 @@ test("shows an error and keeps the message when the assistant fails", async ({ p
 });
 
 test("links Standard Terms references to the cover page", async ({ page }) => {
-  await stubChat(page);
+  await stubChat(page, ALL_SET);
   await say(page, "Delaware");
   const term = preview(page).getByRole("link", { name: "Governing Law" }).first();
   await expect(term).toHaveAttribute("title", "Delaware");
@@ -99,16 +95,17 @@ test("links Standard Terms references to the cover page", async ({ page }) => {
   await expect(page.locator("#cover-governing-law")).toBeInViewport();
 });
 
-test("Reset restores the greeting and the defaults", async ({ page }) => {
-  await stubChat(page);
+test("Reset restores the greeting and clears the document", async ({ page }) => {
+  await stubChat(page, ALL_SET);
   await say(page, "Delaware");
   await expect(chatLog(page)).toContainText("All set.");
   await page.getByRole("button", { name: "Reset" }).click();
   await expect(chatLog(page)).not.toContainText("All set.");
-  await expect(preview(page).getByText("[Fill in state]")).toBeVisible();
+  await expect(preview(page)).toContainText("Your document will appear here");
 });
 
 test("Download PDF opens the print dialog", async ({ page }) => {
+  await openNda(page);
   await page.evaluate(() => {
     (window as unknown as { printed: number }).printed = 0;
     window.print = () => {
@@ -120,6 +117,7 @@ test("Download PDF opens the print dialog", async ({ page }) => {
 });
 
 test("prints only the agreement, with clean page breaks", async ({ page }) => {
+  await openNda(page);
   await page.emulateMedia({ media: "print" });
   await expect(page.getByRole("button", { name: "Download PDF" })).toBeHidden();
   await expect(page.getByRole("region", { name: "Chat with the assistant" })).toBeHidden();
@@ -132,6 +130,7 @@ test("prints only the agreement, with clean page breaks", async ({ page }) => {
 });
 
 test("has no horizontal scrolling", async ({ page }) => {
+  await openNda(page);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
@@ -146,6 +145,7 @@ test("stacks the chat above the preview on a phone", async ({ page }, testInfo) 
 });
 
 test("has no automatically detectable WCAG 2.1 A/AA violations", async ({ page }) => {
+  await openNda(page);
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();

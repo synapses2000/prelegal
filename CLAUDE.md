@@ -8,7 +8,7 @@ The available documents are covered in the catalog.json file in the project root
 
 @catalog.json
 
-The target is all 12 document types via AI chat, with user authentication and document persistence. See "Implementation status" at the end for what exists today.
+The target is all 12 catalog entries (11 documents; the Mutual NDA's cover page and standard terms are one) via AI chat, with user authentication and document persistence. See "Implementation status" at the end for what exists today.
 
 ## Development process
 
@@ -58,12 +58,17 @@ The app (frontend and API) is available at http://localhost:3000
 - **PL-3 (done):** Mutual NDA creator prototype: form plus live preview, Download PDF via print styles. Only the Mutual NDA is supported; no AI chat yet.
 - **PL-5 (done):** V1 foundation.
   - `backend/`: uv FastAPI app (`prelegal_backend.main:app_from_env`, run with `uvicorn --factory`). Serves `GET /api/health` and the frontend's static export at `/`. Recreates the SQLite DB (`DB_PATH`) with an empty `users` table on every start; no auth endpoints yet.
-  - `frontend/`: static export (`output: "export"`, `trailingSlash: true`) into `out/`. `/` is a fake sign-in (any email/password, nothing checked) that leads to the NDA creator at `/nda/`. `npm run serve` serves `out/` through the backend.
+  - `frontend/`: static export (`output: "export"`, `trailingSlash: true`) into `out/`. `/` is a fake sign-in (any email/password, nothing checked) that leads to the document creator (now at `/draft/`). `npm run serve` serves `out/` through the backend.
   - `Dockerfile` (Node build stage, Python + uv runtime); `scripts/start.sh` builds and runs the `prelegal` container on port 3000 (`PORT=N` to override, `.env` passed at run time); `scripts/stop.sh` removes it.
   - Tests: backend pytest; Vitest; Playwright e2e served through FastAPI (`scripts/e2e-docker.sh` on macOS). CI: `.github/workflows/frontend.yml` and `backend.yml`.
 - **PL-6 (done):** AI chat replaces the NDA form, which is deleted.
   - `POST /api/chat` (`backend/src/prelegal_backend/chat.py`) takes `{messages, nda}` and returns `{reply, nda}`. The model returns the complete updated document as a Structured Output each turn; the system prompt includes the current document.
   - Format rules: exactly two parties; each duration is `{kind: "years", years >= 1}` or `{kind: "open"}`. Invalid model output fails validation and never reaches the client.
-  - Frontend (`frontend/src/components/NdaChat.tsx`, `frontend/src/lib/chat.ts`): fixed greeting, no model call on page load. Chat and document are kept in memory only, and the preview updates after each reply. On error the typed message is kept so it can be resent.
+  - Frontend (`frontend/src/components/Chat.tsx`, `frontend/src/lib/chat.ts`): fixed greeting, no model call on page load. Chat and document are kept in memory only, and the preview updates after each reply. On error the typed message is kept so it can be resent.
   - Tests mock the LLM (backend `completion`, frontend `fetch`, e2e `page.route`). One backend test calls the real model and is skipped without `OPENROUTER_API_KEY`, so CI never calls the model. The chat needs the backend, so it does not work under `npm run dev`.
-- **Not yet built:** real sign-up/sign-in, document persistence, and the other 11 document types.
+- **PL-7 (done):** all 11 documents (the 12 catalog entries; the NDA's two are one document).
+  - `backend/src/prelegal_backend/documents.py` loads `catalog.json` and `templates/`. For each non-NDA template it extracts the defined terms from `<span class="*_link">` markup, merging possessives and plurals. `Customer`/`Provider`/`Company`/`Partner` become the two party roles. Spans become `#term-...` links in markdown. Served by `GET /api/documents/{id}`.
+  - Chat state is `{documentId, nda, draft}`, where `draft = {fields: [{term, value}], parties: [{role, ...}]}`. The prompt (`prompts.py`) lists the catalog and adds the chosen document's guide (NDA fields, or the template text, terms and roles). Unsupported requests get an explanation and the closest document, with `documentId` left null.
+  - When the model picks a new document, the backend asks again with that document's terms (one turn, two calls). The draft is reshaped to the document's terms and roles; shared values such as Governing Law survive a switch.
+  - Frontend: `/draft/` (`DocumentCreator`) shows a placeholder, the NDA preview, or `GenericDocument` (Key Terms table, signature block, linked standard terms).
+- **Not yet built:** real sign-up/sign-in and document persistence.

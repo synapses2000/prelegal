@@ -5,12 +5,11 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 
-from prelegal_backend import chat, db
-
-ROOT = Path(__file__).resolve().parents[3]
+from prelegal_backend import chat, db, documents
+from prelegal_backend.documents import ROOT
 
 
 def create_app(frontend_dir: Path, db_path: Path) -> FastAPI:
@@ -26,6 +25,13 @@ def create_app(frontend_dir: Path, db_path: Path) -> FastAPI:
     @app.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/api/documents/{document_id}")
+    def document(document_id: str) -> documents.Document:
+        doc = documents.load().get(document_id)
+        if not doc:
+            raise HTTPException(status_code=404, detail="Unknown document")
+        return doc
 
     @app.post("/api/chat")
     def chat_turn(request: chat.ChatRequest) -> chat.ChatResponse:

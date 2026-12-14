@@ -1,9 +1,12 @@
-"""AI chat that drafts a Mutual NDA, via LiteLLM and OpenRouter on Cerebras."""
+"""AI chat that picks and drafts a legal document, via LiteLLM and OpenRouter on Cerebras."""
 
 from typing import Literal
 
 from litellm import completion
 from pydantic import BaseModel, Field
+
+from prelegal_backend import documents
+from prelegal_backend.prompts import system_prompt
 
 MODEL = "openrouter/openai/gpt-oss-120b"
 # Cerebras first; OpenRouter falls back to other providers if it cannot serve.
@@ -44,59 +47,90 @@ class NdaData(BaseModel):
     parties: tuple[Party, Party]
 
 
+class TermValue(BaseModel):
+    term: str
+    value: str
+
+
+class RoleParty(Party):
+    role: str
+
+
+class Draft(BaseModel):
+    """Values for a generic document: one per term, and one party per role."""
+
+    fields: list[TermValue]
+    parties: list[RoleParty]
+
+
 class ChatMessage(BaseModel):
     role: Literal["user", "assistant"]
     content: str
 
 
-class ChatRequest(BaseModel):
+DocumentId = Literal[*documents.load()]
+
+
+class ChatState(BaseModel):
+    documentId: DocumentId | None
+    nda: NdaData
+    draft: Draft
+
+
+class ChatRequest(ChatState):
     messages: list[ChatMessage]
-    nda: NdaData
 
 
-class ChatResponse(BaseModel):
+class ChatResponse(ChatState):
     reply: str
-    nda: NdaData
-
-
-SYSTEM_PROMPT = """You are Prelegal's assistant. You help the user draft a Common Paper \
-Mutual Non-Disclosure Agreement (MNDA) through a friendly, concise conversation.
-
-The document's fields:
-- purpose: how Confidential Information may be used. It starts as a generic default; \
-replace it with a short purpose sentence whenever the user says what the NDA is for.
-- effectiveDate: yyyy-mm-dd. Leave "" (meaning today) unless the user gives a date.
-- mndaTerm: how long the MNDA lasts. {"kind": "years", "years": N} with N >= 1, or {"kind": "open"} (continues until terminated).
-- confidentialityTerm: how long Confidential Information is protected. {"kind": "years", "years": N} with N >= 1, or {"kind": "open"} (in perpetuity).
-- governingLaw: a US state, e.g. "Delaware".
-- jurisdiction: city or county and state for courts, e.g. "New Castle, DE".
-- modifications: optional changes to the Standard Terms; "" if none.
-- parties: exactly two parties, each with name (signer's printed name), title, company, \
-noticeAddress (email or postal address) and date (signing date, yyyy-mm-dd, or ""). \
-When the user names the two companies, set each party's company, in the order given.
-
-Rules:
-- Ask about missing fields, one or two at a time, and fill fields from the user's answers.
-- Always return the complete document: copy every field you are not changing exactly as it is.
-- Never invent values the user has not given.
-- When everything is filled in, say so and suggest reviewing the preview and downloading the PDF.
-- Only the Mutual NDA is supported for now; politely say so if asked for another document.
-
-The current document:
-"""
 
 
 def reply(request: ChatRequest) -> ChatResponse:
-    """Ask the model for its next message and the updated document."""
-    messages = [
-        {"role": "system", "content": SYSTEM_PROMPT + request.nda.model_dump_json()},
-        *(m.model_dump() for m in request.messages),
-    ]
+    """The assistant's next message and the updated state.
+
+    When the model picks a new document it has not yet seen that document's
+    terms, so it is asked again with them, to fill in what the user already said.
+    """
+    response = ask(request)
+    if response.documentId not in (None, request.documentId):
+        state = {"documentId": response.documentId, "nda": response.nda, "draft": response.draft}
+        response = ask(request.model_copy(update=state))
+    return with_document_terms(response)
+
+
+def ask(request: ChatRequest) -> ChatResponse:
+    """One call to the model, with the draft laid out as the chosen document expects."""
+    request = with_document_terms(request)
+    system = system_prompt(
+        request.documentId, request.nda.model_dump_json(), request.draft.model_dump_json()
+    )
     response = completion(
         model=MODEL,
-        messages=messages,
+        messages=[{"role": "system", "content": system}, *(m.model_dump() for m in request.messages)],
         response_format=ChatResponse,
         reasoning_effort="low",
         extra_body=EXTRA_BODY,
     )
     return ChatResponse.model_validate_json(response.choices[0].message.content)
+
+
+def with_document_terms[S: ChatState](state: S) -> S:
+    """Lays the draft out as exactly the chosen generic document's terms and roles, in order.
+
+    Values for terms or roles the document lacks are dropped; missing ones are blank.
+    Values shared between documents (e.g. Governing Law, Provider) survive a switch.
+    """
+    doc = documents.load().get(state.documentId or "")
+    if not doc or not doc.terms:
+        return state
+    values = {f.term: f.value for f in state.draft.fields}
+    parties = {p.role: p for p in state.draft.parties}
+    draft = Draft(
+        fields=[TermValue(term=t, value=values.get(t, "")) for t in doc.terms],
+        parties=[parties.get(r, blank_party(r)) for r in doc.roles],
+    )
+    return state.model_copy(update={"draft": draft})
+
+
+def blank_party(role: str) -> RoleParty:
+    return RoleParty(role=role, name="", title="", company="", noticeAddress="", date="")

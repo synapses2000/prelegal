@@ -2,11 +2,10 @@ import type { ReactNode } from "react";
 import {
   coverAnchor,
   fieldValue,
-  formatDate,
   type CoverPageFieldId,
   type NdaData,
-  type Party,
 } from "@/lib/nda";
+import { SignatureTable } from "./SignatureTable";
 
 /** A filled-in value, or a highlighted bracketed placeholder if empty. */
 function Value({ value, placeholder }: { value: string; placeholder: string }) {
@@ -51,24 +50,6 @@ function Section({
     </section>
   );
 }
-
-/** Rows of the signature table; Signature is left blank to sign by hand. */
-type PartyRow = {
-  label: string;
-  hint?: string;
-  render: (p: Party) => string;
-  /** Extra height, leaving room to sign. */
-  tall?: boolean;
-};
-
-const PARTY_ROWS: PartyRow[] = [
-  { label: "Signature", render: () => "", tall: true },
-  { label: "Print Name", render: (p) => p.name },
-  { label: "Title", render: (p) => p.title },
-  { label: "Company", render: (p) => p.company },
-  { label: "Notice Address", hint: "Use either email or postal address", render: (p) => p.noticeAddress },
-  { label: "Date", render: (p) => formatDate(p.date) },
-];
 
 /** The NDA Cover Page, mirroring templates/Mutual-NDA-coverpage.md. */
 export function CoverPage({ data }: { data: NdaData }) {
@@ -147,40 +128,7 @@ export function CoverPage({ data }: { data: NdaData }) {
           as of the Effective Date.
         </p>
 
-        <table className="mt-4 w-full border-collapse text-sm">
-          <thead>
-            <tr>
-              <th className="w-1/4 border border-zinc-300 p-2" />
-              <th className="border border-zinc-300 p-2">PARTY 1</th>
-              <th className="border border-zinc-300 p-2">PARTY 2</th>
-            </tr>
-          </thead>
-          <tbody>
-            {PARTY_ROWS.map(({ label, hint, render, tall }) => (
-              <tr key={label} className={tall ? "h-14" : undefined}>
-                <th
-                  scope="row"
-                  className="border border-zinc-300 p-2 text-left font-medium"
-                >
-                  {label}
-                  {hint && (
-                    <span className="block text-xs font-normal italic text-zinc-500">
-                      {hint}
-                    </span>
-                  )}
-                </th>
-                {data.parties.map((party, i) => (
-                  <td
-                    key={i}
-                    className="border border-zinc-300 p-2 text-center whitespace-pre-line"
-                  >
-                    {render(party)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <SignatureTable headings={["PARTY 1", "PARTY 2"]} parties={data.parties} />
       </div>
     </div>
   );

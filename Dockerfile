@@ -18,6 +18,9 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY backend/src/ ./src/
 RUN uv sync --frozen --no-dev
 COPY --from=frontend /app/frontend/out /app/frontend/out
+# The backend reads the catalog and templates to draft documents.
+COPY catalog.json /app/catalog.json
+COPY templates/ /app/templates/
 
 ENV FRONTEND_DIR=/app/frontend/out DB_PATH=/app/data/prelegal.db
 RUN mkdir -p /app/data

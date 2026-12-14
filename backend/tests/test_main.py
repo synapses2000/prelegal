@@ -31,9 +31,9 @@ def test_serves_login_page_at_root(client):
     assert response.text == "login page"
 
 
-def test_serves_nda_page(client):
-    assert client.get("/nda/").text == "nda page"
-    assert client.get("/nda").text == "nda page"  # redirected to /nda/
+def test_serves_draft_page(client):
+    assert client.get("/draft/").text == "draft page"
+    assert client.get("/draft").text == "draft page"  # redirected to /draft/
 
 
 def test_unknown_page_is_404(client):
