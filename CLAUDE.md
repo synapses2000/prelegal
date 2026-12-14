@@ -64,7 +64,7 @@ The app (frontend and API) is available at http://localhost:3000
 - **PL-6 (done):** AI chat replaces the NDA form, which is deleted.
   - `POST /api/chat` (`backend/src/prelegal_backend/chat.py`) took `{messages, nda}` and returned `{reply, nda}` (PL-7 extends this state). The model returns the complete updated document as a Structured Output each turn; the system prompt includes the current document.
   - Format rules: exactly two parties; each duration is `{kind: "years", years >= 1}` or `{kind: "open"}`. Invalid model output fails validation and never reaches the client.
-  - Frontend (`frontend/src/components/Chat.tsx`, `frontend/src/lib/chat.ts`): fixed greeting, no model call on page load. Chat and document are kept in memory only, and the preview updates after each reply. On error the typed message is kept so it can be resent.
+  - Frontend (`frontend/src/components/Chat.tsx`, `frontend/src/lib/chat.ts`): fixed greeting, no model call on page load. The preview updates after each reply (saved since PL-8). On error the typed message is kept so it can be resent.
   - Tests mock the LLM (backend `completion`, frontend `fetch`, e2e `page.route`). The live backend tests call the real model and are skipped without `OPENROUTER_API_KEY`, so CI never calls the model. The chat needs the backend, so it does not work under `npm run dev`.
 - **PL-7 (done):** all 11 documents (the 12 catalog entries; the NDA's two are one document).
   - `backend/src/prelegal_backend/documents.py` loads `catalog.json` and `templates/`. For each non-NDA template it extracts the defined terms from `<span class="*_link">` markup, merging possessives and plurals. `Customer`/`Provider`/`Company`/`Partner` become the two party roles. Spans become `#term-...` links in markdown. Served by `GET /api/documents/{id}`.
@@ -78,5 +78,7 @@ The app (frontend and API) is available at http://localhost:3000
   - Saving: `/api/chat` requires a session and takes an optional `draftId`; once a document is chosen it saves `{state, messages}` to `drafts` and returns `draftId`. `GET /api/drafts` and `/api/drafts/{id}` only see the user's own drafts (others get 404).
   - Frontend: `/` sign-in and `/signup/` (`AuthForm`), `/documents/` (`DocumentsList`), `/draft/?id=N` resumes a draft. `AppShell` gates signed-in pages via `/api/auth/me`. "New document" is a full page load; Reset is gone. The disclaimer is shown beside the preview, not printed.
   - Colours: `#209dd7` fails contrast for text, so blue buttons and links use `#176f9c`.
+  - Accounts and drafts are lost on every restart, because the database is recreated.
+  - Tests: backend `signed_in` fixture (`conftest.py`); e2e `signUp`/`openDraft` in `e2e/helpers.ts` register a unique user via `page.request`. `/api/chat` now needs a session in every test.
   - Local e2e in Docker needs about 4 GB for the Docker VM; with 2 GB the backend is OOM-killed mid-run.
 - **Not yet built:** nothing outstanding from the Jira tickets so far.
