@@ -6,9 +6,8 @@ from litellm import completion
 from pydantic import BaseModel, Field
 
 MODEL = "openrouter/openai/gpt-oss-120b"
-# Cerebras only: without allow_fallbacks=False, OpenRouter quietly routes
-# requests Cerebras rejects (e.g. unsupported schema features) elsewhere.
-EXTRA_BODY = {"provider": {"order": ["cerebras"], "allow_fallbacks": False}}
+# Cerebras first; OpenRouter falls back to other providers if it cannot serve.
+EXTRA_BODY = {"provider": {"order": ["cerebras"]}}
 
 
 class Party(BaseModel):
