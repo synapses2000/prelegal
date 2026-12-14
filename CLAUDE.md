@@ -8,7 +8,7 @@ The available documents are covered in the catalog.json file in the project root
 
 @catalog.json
 
-The current implementation supports all 12 document types via AI chat with full user authentication and document persistence.
+The target is all 12 document types via AI chat, with user authentication and document persistence. See "Implementation status" at the end for what exists today.
 
 ## Development process
 
@@ -29,11 +29,11 @@ There is an OPENROUTER_API_KEY in the .env file in the project root.
 The entire project should be packaged into a Docker container.  
 The backend should be in backend/ and be a uv project, using FastAPI.  
 The frontend should be in frontend/  
-The database should use SQLLite and be created from scratch each time the Docker container is brought up, allowing for a users table with sign up and sign in.  
+The database should use SQLite and be created from scratch each time the Docker container is brought up, allowing for a users table with sign up and sign in.  
 Statically build the frontend (`output: 'export'` in `frontend/next.config.ts`, which writes `frontend/out/`) and serve it from FastAPI, so the frontend and the API share one origin and port. This requires:
-- Turning off `cacheComponents` and `partialPrefetching` in `next.config.ts` (they are on today). The Next.js static export guide says they are not yet supported with `output: 'export'`.
+- Keeping `cacheComponents` and `partialPrefetching` off in `next.config.ts`. The Next.js static export guide says they are not yet supported with `output: 'export'`.
 - Keeping everything server-side build-time only: no route handlers, server actions, `cookies()`/`headers()` or other request-time server features in the Next app. Authentication, persistence and LLM calls go through FastAPI endpoints that the client calls (for example under `/api/`).
-- Replacing `npm start` / `next start` (which a static export doesn't use) in the e2e `webServer` config and the scripts with serving `out/` through FastAPI.
+- Serving `out/` through FastAPI everywhere (`npm run serve`, the e2e `webServer`, the Docker image), never `next start`, which a static export doesn't use.
 
 There should be scripts in scripts/ for:  
 ```bash
@@ -42,7 +42,7 @@ scripts/start.sh    # Start
 scripts/stop.sh     # Stop
 
 ```
-Backend available at http://localhost:3000
+The app (frontend and API) is available at http://localhost:3000
 
 ## Color Scheme
 - Accent Yellow: `#ecad0a`
@@ -50,3 +50,13 @@ Backend available at http://localhost:3000
 - Purple Secondary: `#753991` (submit buttons)
 - Dark Navy: `#032147` (headings)
 - Gray Text: `#888888`
+
+## Implementation status
+
+- **PL-3 (done):** Mutual NDA creator prototype: form plus live preview, Download PDF via print styles. Only the Mutual NDA is supported; no AI chat yet.
+- **PL-5 (done):** V1 foundation.
+  - `backend/`: uv FastAPI app (`prelegal_backend.main:app_from_env`, run with `uvicorn --factory`). Serves `GET /api/health` and the frontend's static export at `/`. Recreates the SQLite DB (`DB_PATH`) with an empty `users` table on every start; no auth endpoints yet.
+  - `frontend/`: static export (`output: "export"`, `trailingSlash: true`) into `out/`. `/` is a fake sign-in (any email/password, nothing checked) that leads to the NDA creator at `/nda/`. `npm run serve` serves `out/` through the backend.
+  - `Dockerfile` (Node build stage, Python + uv runtime); `scripts/start.sh` builds and runs the `prelegal` container on port 3000 (`PORT=N` to override, `.env` passed at run time); `scripts/stop.sh` removes it.
+  - Tests: backend pytest; Vitest; Playwright e2e served through FastAPI (`scripts/e2e-docker.sh` on macOS). CI: `.github/workflows/frontend.yml` and `backend.yml`.
+- **Not yet built:** real sign-up/sign-in, document persistence, AI chat (LLM calls), and the other 11 document types.
