@@ -3,7 +3,7 @@
  *
  * The NDA has two parts (see templates/Mutual-NDA-coverpage.md and
  * templates/Mutual-NDA.md): a Cover Page holding the deal-specific values
- * collected by the form, and the Common Paper Standard Terms, which refer
+ * collected through the chat, and the Common Paper Standard Terms, which refer
  * back to those values as defined terms.
  */
 
@@ -59,7 +59,6 @@ export function parseFieldLink(href: string): CoverPageFieldId | null {
 }
 
 export const DEFAULT_YEARS = 1;
-export const MAX_YEARS = 99;
 
 export const DEFAULT_PURPOSE =
   "Evaluating whether to enter into a business relationship with the other party.";
