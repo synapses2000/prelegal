@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { DocumentCreator } from "@/components/DocumentCreator";
-import { GREETING, NDA_ID, emptyDraft, type ChatState, type Draft } from "@/lib/chat";
+import { GREETING, NDA_ID, emptyDraft, type ChatResult, type Draft } from "@/lib/chat";
 import type { DocumentInfo } from "@/lib/documents";
 import { defaultNdaData, prepareStandardTerms, type NdaData } from "@/lib/nda";
 
@@ -40,17 +40,30 @@ const pilotDraft = (): Draft => ({
   ],
 });
 
+let searchParams = new URLSearchParams();
+vi.mock("next/navigation", () => ({ useSearchParams: () => searchParams }));
+
+const SAVED_PILOT = {
+  id: 7,
+  documentId: PILOT.id,
+  nda: defaultNdaData(),
+  draft: pilotDraft(),
+  messages: [GREETING, { role: "user", content: "A pilot with Acme" }, { role: "assistant", content: "Saved reply." }],
+};
+
 const fetchMock = vi.fn();
-let chatReplies: (ChatState & { reply: string })[] = [];
+let chatReplies: ChatResult[] = [];
 
 beforeEach(() => {
   chatReplies = [];
+  searchParams = new URLSearchParams();
   fetchMock.mockImplementation(async (url: string) => {
     if (url === "/api/chat") {
       const next = chatReplies.shift();
       return next ? new Response(JSON.stringify(next)) : new Response("", { status: 500 });
     }
     if (url === `/api/documents/${PILOT.id}`) return new Response(JSON.stringify(PILOT));
+    if (url === "/api/drafts/7") return new Response(JSON.stringify(SAVED_PILOT));
     return new Response("", { status: 404 });
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -62,8 +75,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function replyWith(reply: string, state: Partial<ChatState>) {
-  chatReplies.push({ reply, documentId: null, nda: defaultNdaData(), draft: emptyDraft(), ...state });
+function replyWith(reply: string, state: Partial<ChatResult>) {
+  chatReplies.push({
+    reply,
+    documentId: null,
+    nda: defaultNdaData(),
+    draft: emptyDraft(),
+    draftId: state.documentId ? 1 : null,
+    ...state,
+  });
 }
 
 function setup() {
@@ -102,7 +122,7 @@ describe("DocumentCreator", () => {
     });
     expect(preview.getByText(today)).toBeDefined();
     expect(preview.getByText("[Fill in state]")).toBeDefined();
-    expect(screen.getByText("Mutual Non-Disclosure Agreement", { selector: "header p" })).toBeDefined();
+    expect(screen.getAllByRole("heading", { level: 1, name: "Mutual Non-Disclosure Agreement" })[0]).toBeDefined();
     expect(screen.getByRole("button", { name: "Download PDF" })).toHaveProperty("disabled", false);
   });
 
@@ -125,6 +145,7 @@ describe("DocumentCreator", () => {
       // The raw NDA: a blank effective date still means today.
       nda: defaultNdaData(),
       draft: emptyDraft(),
+      draftId: null,
     });
   });
 
@@ -142,7 +163,7 @@ describe("DocumentCreator", () => {
     const signatures = within(preview.getAllByRole("table")[1]);
     expect(signatures.getByRole("columnheader", { name: "CUSTOMER" })).toBeDefined();
     expect(signatures.getByText("Jane Doe")).toBeDefined();
-    expect(screen.getByText("Pilot Agreement", { selector: "header p" })).toBeDefined();
+    expect(screen.getAllByRole("heading", { level: 1, name: "Pilot Agreement" })[0]).toBeDefined();
   });
 
   it("links a generic document's defined terms to their rows, with the value on hover", async () => {
@@ -175,16 +196,48 @@ describe("DocumentCreator", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("Reset restores the greeting and clears the document", async () => {
-    const preview = setup();
-    replyWith("Noted.", { documentId: NDA_ID, nda: filledNda() });
+  it("remembers the saved draft, sends its id with later turns and puts it in the URL", async () => {
+    const replaceState = vi.spyOn(window.history, "replaceState");
+    setup();
+    expect(screen.getByText(/Saved to My documents once/)).toBeDefined();
+    replyWith("Noted.", { documentId: NDA_ID, draftId: 3 });
     say("NDA");
     await chatLog().findByText("Noted.");
+    expect(replaceState).toHaveBeenCalledWith(null, "", "?id=3");
+    expect(screen.getByText(/Saved to My documents after every reply/)).toBeDefined();
 
-    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
-    expect(chatLog().queryByText("Noted.")).toBeNull();
-    expect(chatLog().getByText(GREETING.content)).toBeDefined();
-    expect(preview.getByText(/Your document will appear here/)).toBeDefined();
+    replyWith("Again.", { documentId: NDA_ID, draftId: 3 });
+    say("More");
+    await chatLog().findByText("Again.");
+    expect(JSON.parse(chatCalls()[1][1].body).draftId).toBe(3);
+    expect(replaceState).toHaveBeenCalledOnce();
+    replaceState.mockRestore();
+  });
+
+  it("resumes the saved draft named in the URL", async () => {
+    searchParams = new URLSearchParams("id=7");
+    const preview = setup();
+    expect(await chatLog().findByText("Saved reply.")).toBeDefined();
+    expect(chatLog().getByText("A pilot with Acme")).toBeDefined();
+    expect(await preview.findByRole("row", { name: /Pilot Period 90 days/ })).toBeDefined();
+
+    replyWith("Continuing.", { documentId: PILOT.id, draft: pilotDraft(), draftId: 7 });
+    say("Go on");
+    await chatLog().findByText("Continuing.");
+    const body = JSON.parse(chatCalls()[0][1].body);
+    expect(body.draftId).toBe(7);
+    expect(body.messages).toHaveLength(4);
+  });
+
+  it("says so when a saved draft cannot be opened", async () => {
+    searchParams = new URLSearchParams("id=99");
+    setup();
+    expect((await screen.findByRole("alert")).textContent).toMatch(/could not be opened/);
+  });
+
+  it("shows the draft disclaimer beside the preview", () => {
+    setup();
+    expect(screen.getByRole("note").textContent).toMatch(/drafts, not legal advice.*reviewed by a qualified lawyer/);
   });
 
   it("links NDA Standard Terms references to the cover page with the value on hover", async () => {

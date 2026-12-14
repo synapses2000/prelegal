@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { AppShell } from "@/components/AppShell";
 import { DocumentCreator } from "@/components/DocumentCreator";
 import { prepareStandardTerms } from "@/lib/nda";
 
@@ -18,5 +20,12 @@ export const metadata: Metadata = {
 };
 
 export default function DraftPage() {
-  return <DocumentCreator ndaStandardTerms={standardTerms} />;
+  return (
+    <AppShell>
+      {/* The creator reads ?id= from the URL, which is only known in the browser. */}
+      <Suspense>
+        <DocumentCreator ndaStandardTerms={standardTerms} />
+      </Suspense>
+    </AppShell>
+  );
 }

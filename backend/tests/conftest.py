@@ -28,3 +28,14 @@ def db_path(tmp_path):
 def client(frontend, db_path):
     with TestClient(create_app(frontend, db_path)) as c:
         yield c
+
+
+def sign_up(client, email="ada@example.com", password="correct horse"):
+    return client.post("/api/auth/signup", json={"email": email, "password": password})
+
+
+@pytest.fixture
+def signed_in(client):
+    """The client, signed in as a newly registered user."""
+    sign_up(client)
+    return client

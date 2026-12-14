@@ -57,8 +57,8 @@ The app (frontend and API) is available at http://localhost:3000
 
 - **PL-3 (done):** Mutual NDA creator prototype: form plus live preview, Download PDF via print styles. Only the Mutual NDA is supported; no AI chat yet.
 - **PL-5 (done):** V1 foundation.
-  - `backend/`: uv FastAPI app (`prelegal_backend.main:app_from_env`, run with `uvicorn --factory`). Serves `GET /api/health` and the frontend's static export at `/`. Recreates the SQLite DB (`DB_PATH`) with an empty `users` table on every start; no auth endpoints yet.
-  - `frontend/`: static export (`output: "export"`, `trailingSlash: true`) into `out/`. `/` is a fake sign-in (any email/password, nothing checked) that leads to the document creator (now at `/draft/`). `npm run serve` serves `out/` through the backend.
+  - `backend/`: uv FastAPI app (`prelegal_backend.main:app_from_env`, run with `uvicorn --factory`). Serves `GET /api/health` and the frontend's static export at `/`. Recreates the SQLite DB (`DB_PATH`) on every start.
+  - `frontend/`: static export (`output: "export"`, `trailingSlash: true`) into `out/`. `/` was a fake sign-in until PL-8. `npm run serve` serves `out/` through the backend.
   - `Dockerfile` (Node build stage, Python + uv runtime); `scripts/start.sh` builds and runs the `prelegal` container on port 3000 (`PORT=N` to override, `.env` passed at run time); `scripts/stop.sh` removes it.
   - Tests: backend pytest; Vitest; Playwright e2e served through FastAPI (`scripts/e2e-docker.sh` on macOS). CI: `.github/workflows/frontend.yml` and `backend.yml`.
 - **PL-6 (done):** AI chat replaces the NDA form, which is deleted.
@@ -72,4 +72,11 @@ The app (frontend and API) is available at http://localhost:3000
   - When the model picks a new document, the backend asks again with that document's terms (one turn, two calls). The draft is reshaped to the document's terms and roles; shared values such as Governing Law survive a switch.
   - Frontend: `/draft/` (`DocumentCreator`) shows a placeholder, the NDA preview, or `GenericDocument` (Key Terms table, signature block, linked standard terms). The chat input is enabled once hydrated; e2e waits for that.
   - The Docker image copies `catalog.json` and `templates/` for the backend. Live tests cover picking a Pilot Agreement with correct roles and declining an employment contract.
-- **Not yet built:** real sign-up/sign-in and document persistence.
+- **PL-8 (done):** accounts, saved drafts, app shell and disclaimer.
+  - `auth.py`: `POST /api/auth/signup|signin|signout`, `GET /api/auth/me` (the user, or null). scrypt password hashes; sessions are random tokens in a `sessions` table and an HttpOnly cookie, valid for 30 days. Emails are lowercased.
+  - `db.connection` is a per-request dependency declared with `scope="function"`, so it commits before the response is sent (the default scope commits after).
+  - Saving: `/api/chat` requires a session and takes an optional `draftId`; once a document is chosen it saves `{state, messages}` to `drafts` and returns `draftId`. `GET /api/drafts` and `/api/drafts/{id}` only see the user's own drafts (others get 404).
+  - Frontend: `/` sign-in and `/signup/` (`AuthForm`), `/documents/` (`DocumentsList`), `/draft/?id=N` resumes a draft. `AppShell` gates signed-in pages via `/api/auth/me`. "New document" is a full page load; Reset is gone. The disclaimer is shown beside the preview, not printed.
+  - Colours: `#209dd7` fails contrast for text, so blue buttons and links use `#176f9c`.
+  - Local e2e in Docker needs about 4 GB for the Docker VM; with 2 GB the backend is OOM-killed mid-run.
+- **Not yet built:** nothing outstanding from the Jira tickets so far.

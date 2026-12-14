@@ -11,8 +11,8 @@
 The repository currently holds:
 
 - `templates/` and `catalog.json`: Common Paper legal agreement templates (CC BY 4.0).
-- `frontend/`: the Next.js app, exported as static files. A placeholder sign-in page (no authentication yet) leads to the document creator, where an AI assistant chooses one of the 11 agreements and fills it in through chat. See [frontend/README.md](frontend/README.md).
-- `backend/`: the FastAPI app (a uv project). It serves the frontend and the `/api` endpoints (`/api/chat`, which calls the LLM, and `/api/documents/{id}`, which reads the templates) from one origin, and recreates a SQLite database with a `users` table on every start.
+- `frontend/`: the Next.js app, exported as static files. Users sign up or sign in, then draft agreements with an AI assistant that chooses one of the 11 agreements and fills it in through chat. Drafts are saved after every reply and listed under My documents. See [frontend/README.md](frontend/README.md).
+- `backend/`: the FastAPI app (a uv project). It serves the frontend and the `/api` endpoints (`/api/chat`, which calls the LLM, and `/api/documents/{id}`, which reads the templates; `/api/auth/*` and `/api/drafts`) from one origin, and recreates a SQLite database (`users`, `sessions`, `drafts`) on every start, so accounts and drafts last until the container restarts.
 - `Dockerfile`: builds the frontend and packages it with the backend in one image.
 
 ## Features
