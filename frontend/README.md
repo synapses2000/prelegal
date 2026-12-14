@@ -1,13 +1,16 @@
-# Prelegal frontend: Mutual NDA Creator
+# Prelegal frontend
 
-A Next.js prototype that fills in the [Common Paper Mutual NDA](https://commonpaper.com/standards/mutual-nda/1.0)
+A Next.js app built as a static export (`output: "export"`) into `out/`,
+which the FastAPI backend in `../backend` serves. `/` is a placeholder
+sign-in page: any email and password lead into the platform (Jira PL-5).
+`/nda/` is the Mutual NDA creator, which fills in the [Common Paper Mutual NDA](https://commonpaper.com/standards/mutual-nda/1.0)
 (Jira PL-3). Fill in the form on the left and a preview of the finished
 agreement updates as you type; **Download PDF** opens the browser's print
 dialog, set up to print only the agreement.
 
 ## Requirements
 
-Node.js 24.15 or later in the 24 line, or 26+ (the jsdom test environment needs it). `.nvmrc` selects Node 24, so with nvm:
+Node.js 24.15 or later in the 24 line, or 26+ (the jsdom test environment needs it), and [uv](https://docs.astral.sh/uv/) for `npm run serve`. `.nvmrc` selects Node 24, so with nvm:
 
 ```bash
 nvm use
@@ -21,7 +24,7 @@ npm run dev        # http://localhost:3000
 npm test           # Vitest unit, component and template-drift tests
 npm run lint
 npm run typecheck
-npm run build && npm start
+npm run build && npm run serve   # static export served by the backend, http://localhost:3000
 npm run test:e2e   # Playwright end-to-end tests (Chromium, Firefox, WebKit, phone)
 npm run test:e2e:docker   # the same, inside the Playwright Docker image
 ```
@@ -29,7 +32,7 @@ npm run test:e2e:docker   # the same, inside the Playwright Docker image
 Run them from this `frontend/` directory: the app reads the agreement text
 from `../templates/Mutual-NDA.md` at build time.
 
-The end-to-end tests build the app and serve it on port 3200. Playwright
+The end-to-end tests build the app and serve it through the backend on port 3200. Playwright
 cannot install its browsers on some systems (for example macOS 13); there,
 use `test:e2e:docker`, which needs Docker and runs the tests in the same
 Linux image as CI. Extra arguments go to Playwright, for example
@@ -39,10 +42,11 @@ Linux image as CI. Extra arguments go to Playwright, for example
 
 | Layer | Where | What it covers |
 | --- | --- | --- |
+| Component | `src/__tests__/LoginForm.test.tsx` | The placeholder sign-in leads to the NDA creator. |
 | Unit | `src/__tests__/nda.test.ts` | Dates, term wording, template preparation, cover-page links. |
 | Component | `src/__tests__/NdaCreator.test.tsx` | Form-to-preview behaviour, the years box, accessible groups, print button. |
 | Template drift | `src/__tests__/template-drift.test.tsx` | The cover page still matches `templates/Mutual-NDA-coverpage.md` word for word. |
-| End to end | `e2e/` | Real-browser flows, print layout, phone layout, axe WCAG 2.1 AA audit. Any browser console error fails a test, which catches hydration mismatches. |
+| End to end | `e2e/` | Sign-in flow, same-origin API, real-browser NDA flows, print layout, phone layout, axe WCAG 2.1 AA audit. Any browser console error fails a test, which catches hydration mismatches. |
 
 `.github/workflows/frontend.yml` runs lint, typecheck, unit tests and the
 build in one job, and the end-to-end tests in another, on every pull request
@@ -53,7 +57,9 @@ in that workflow to match.
 
 | File | Role |
 | --- | --- |
-| `src/app/page.tsx` | Server component; reads the Standard Terms template once and prerenders the page. |
+| `src/app/page.tsx` | The sign-in page (`LoginForm`). |
+| `src/app/nda/page.tsx` | Reads the Standard Terms template at build time and prerenders the NDA creator. |
+| `src/components/LoginForm.tsx` | Placeholder sign-in; submitting goes to `/nda/` without checking anything. |
 | `src/lib/nda.ts` | The `NdaData` model, defaults, cover-page wording and template preparation. Pure functions, unit tested. |
 | `src/components/NdaCreator.tsx` | Client component holding the form state; header with Reset and Download PDF. |
 | `src/components/NdaForm.tsx` | The form. |

@@ -9,7 +9,7 @@ const field = (scope: Page | Locator, label: string) =>
   scope.getByRole("textbox", { name: new RegExp(`^${label}`) });
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/nda/");
   // Hydrated once today's date has replaced the blank effective date.
   await expect(field(page, "Effective date")).not.toHaveValue("");
 });

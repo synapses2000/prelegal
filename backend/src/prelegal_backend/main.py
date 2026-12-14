@@ -1,0 +1,39 @@
+"""FastAPI app: the /api endpoints plus the statically exported frontend."""
+
+import os
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+
+from prelegal_backend import db
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def create_app(frontend_dir: Path, db_path: Path) -> FastAPI:
+    """Build the app, serving `frontend_dir` at / and using the SQLite file at `db_path`."""
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        db.reset(db_path)
+        yield
+
+    app = FastAPI(title="Prelegal", lifespan=lifespan)
+
+    @app.get("/api/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    # Mounted last so the /api routes above take precedence.
+    app.mount("/", StaticFiles(directory=frontend_dir, html=True), name="frontend")
+    return app
+
+
+def app_from_env() -> FastAPI:
+    """App factory for uvicorn (`--factory`), configured by FRONTEND_DIR and DB_PATH."""
+    return create_app(
+        frontend_dir=Path(os.environ.get("FRONTEND_DIR", ROOT / "frontend" / "out")),
+        db_path=Path(os.environ.get("DB_PATH", ROOT / "backend" / "prelegal.db")),
+    )

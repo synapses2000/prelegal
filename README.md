@@ -11,7 +11,9 @@
 The repository currently holds:
 
 - `templates/` and `catalog.json`: Common Paper legal agreement templates (CC BY 4.0).
-- `frontend/`: a Next.js prototype of a Mutual NDA creator. See [frontend/README.md](frontend/README.md).
+- `frontend/`: the Next.js app, exported as static files. A placeholder sign-in page (no authentication yet) leads to the Mutual NDA creator. See [frontend/README.md](frontend/README.md).
+- `backend/`: the FastAPI app (a uv project). It serves the frontend and the `/api` endpoints from one origin, and recreates a SQLite database with a `users` table on every start.
+- `Dockerfile`: builds the frontend and packages it with the backend in one image.
 
 ## Features
 
@@ -32,30 +34,35 @@ cd prelegal
 
 ## Usage
 
-To run the Mutual NDA creator prototype (needs Node.js 24.15+; the script
-uses nvm to select it if nvm is installed):
+Needs Docker.
 
 ```bash
-scripts/start.sh          # dev server at http://localhost:3000, in the background
-scripts/stop.sh           # stop it
+scripts/start.sh          # build and run the container: http://localhost:3000
+scripts/stop.sh           # stop and remove it
 ```
 
-Options: `scripts/start.sh --prod` builds and serves the production version,
-and `--port N` picks another port. Logs are written to `.run/frontend.log`.
-The first start installs the frontend's npm dependencies.
+Set `PORT=N` to use another port. Logs: `docker logs -f prelegal`. The
+container reads `.env` from the project root if present.
 
-To run it in the foreground instead:
+To run without Docker (Node.js 24.15+ and uv):
 
 ```bash
-cd frontend
-nvm use && npm install && npm run dev
+cd frontend && npm install && npm run build && npm run serve   # http://localhost:3000
 ```
+
+For frontend development with hot reload, run `npm run dev` in `frontend/`.
 
 ## Configuration
 
 *To be added:* environment variables and settings.
 
 ## Development
+
+Backend tests, run from `backend/`:
+
+```bash
+uv run pytest
+```
 
 Frontend checks, run from `frontend/`:
 
@@ -68,8 +75,8 @@ npm run test:e2e         # end-to-end tests in real browsers
 npm run test:e2e:docker  # the same in Docker, where Playwright has no local browsers
 ```
 
-GitHub Actions (`.github/workflows/frontend.yml`) runs all of these on every
-pull request and push to `main`. See [frontend/README.md](frontend/README.md#tests-and-ci).
+GitHub Actions (`.github/workflows/frontend.yml` and `backend.yml`) runs all
+of these, and builds the Docker image, on every pull request and push to `main`. See [frontend/README.md](frontend/README.md#tests-and-ci).
 
 ## Contributing
 

@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
+    "serve": "uv run --project ../backend uvicorn prelegal_backend.main:app_from_env --factory --port 3000",
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
